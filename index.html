@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Steve Slip</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/css/all.min.css">
+    <!-- Back4App Parse SDK -->
+    <script src="https://npmcdn.com/parse/dist/parse.min.js"></script>
+    <style>
+        /* --- NEW STYLES & ENHANCEMENTS --- */
+        :root {
+            --primary-blue: #007BFF; --primary-blue-dark: #0056b3;
+            --dark-bg: #121212; --light-bg: #f4f7f9;
+            --text-dark: #212529; --text-light: #6c757d; --white-card: #ffffff;
+            --success: #28a745; --danger: #dc3545; --warning: #ffc107;
+            --card-shadow: 0 4px 15px rgba(0, 0, 0, 0.07);
+        }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; font-family: 'Poppins', sans-serif; overflow: hidden; background-color: var(--light-bg); }
+        
+        /* --- LOADER --- */
+        #loader-wrapper { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--dark-bg); display: flex; justify-content: center; align-items: center; z-index: 10000; transition: opacity 0.7s ease-in-out; }
+        .loader-text { font-size: clamp(2rem, 10vw, 3.5rem); font-weight: 700; color: rgba(255, 255, 255, 0.8); position: relative; }
+        .loader-text::before { content: 'Steve Slip'; position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: linear-gradient(120deg, transparent 20%, var(--primary-blue) 50%, transparent 80%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 3s infinite linear; }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+        #loader-wrapper.hidden { opacity: 0; pointer-events: none; }
+        
+        /* --- AUTHENTICATION (LOGIN/REGISTER) --- */
+        body.auth-active { display: flex; justify-content: center; align-items: center; }
+        #auth-container { display: none; width: 100%; max-width: 400px; padding: 20px; box-sizing: border-box; }
+        .auth-container-inner { background: var(--white-card); padding: 40px; border-radius: 12px; box-shadow: var(--card-shadow); }
+        .pane { display: none; }
+        .pane.active { display: block; animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+        .auth-container-inner h1 { text-align: center; color: var(--primary-blue); margin-top: 0; margin-bottom: 25px; font-weight: 700; }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 600; color: var(--text-dark); }
+        .form-group input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #ced4da; box-sizing: border-box; font-size: 1rem; transition: border-color 0.3s; }
+        .form-group input:focus { outline: none; border-color: var(--primary-blue); }
+        .auth-container-inner button[type="submit"] { width: 100%; padding: 14px; background: var(--primary-blue); color: white; border: none; border-radius: 8px; font-size: 1.1rem; font-weight: 600; cursor: pointer; transition: background-color 0.3s; }
+        .auth-container-inner button[type="submit"]:hover { background: var(--primary-blue-dark); }
+        .status { text-align: center; margin-top: 20px; font-weight: 600; min-height: 20px; }
+        .success { color: var(--success); } .error { color: var(--danger); }
+        .toggle-link { text-align: center; margin-top: 25px; color: var(--text-light); }
+        .toggle-link a { color: var(--primary-blue); text-decoration: none; font-weight: 600; }
+
+        /* --- MAIN SLIP VIEWER --- */
+        #main-content { display: none; flex-direction: column; height: 100%; width: 100%; }
+        .top-bar { background-color: var(--white-card); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05); position: sticky; top: 0; z-index: 100; display: flex; align-items: center; justify-content: space-between; }
+        .payment-link-wrapper { padding-left: 20px; }
+        #payment-button { background: none; border: none; cursor: pointer; color: var(--text-light); font-size: 1.4rem; transition: color 0.3s, transform 0.3s; }
+        #payment-button:hover { color: var(--success); transform: scale(1.1); }
+        .tab-nav { display: flex; flex-grow: 1; justify-content: space-around; }
+        .tab-button { flex: 1; padding: 16px 10px; font-size: 1rem; font-weight: 600; color: var(--text-light); background: none; border: none; cursor: pointer; transition: color 0.3s ease; position: relative; text-align: center; }
+        .tab-button.active { color: var(--primary-blue); }
+        .tab-button::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background-color: var(--primary-blue); transform: scaleX(0); transition: transform 0.3s ease; }
+        .tab-button.active::after { transform: scaleX(1); }
+        #logout-button { background: none; border: none; color: var(--text-light); font-size: 1.1rem; cursor: pointer; padding: 0 20px; transition: color 0.3s; }
+        #logout-button:hover { color: var(--danger); }
+        .tab-content-wrapper { flex-grow: 1; padding: 20px; overflow-y: auto; }
+        .slip-grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+        
+        /* --- ENHANCED SLIP CARD DESIGN --- */
+        .slip-card {
+            background-color: var(--white-card);
+            border-radius: 12px;
+            box-shadow: var(--card-shadow);
+            display: flex;
+            padding: 20px;
+            align-items: center;
+            border-left: 5px solid var(--primary-blue);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .slip-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+        }
+        .slip-icon {
+            font-size: 2rem;
+            color: var(--primary-blue);
+            margin-right: 20px;
+        }
+        .slip-details {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        .slip-details .slip-odd {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-dark);
+            line-height: 1;
+        }
+         .slip-details .slip-odd-label {
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--text-light);
+            text-transform: uppercase;
+        }
+        .slip-code-wrapper {
+            margin-top: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background-color: #f8f9fa;
+            padding: 8px 12px;
+            border-radius: 6px;
+        }
+        .slip-code { font-size: 1.2rem; font-weight: 600; color: var(--text-dark); font-family: 'Courier New', monospace; transition: filter 0.3s ease-in-out; }
+        .slip-code.blurred { filter: blur(5px); user-select: none; cursor: pointer; }
+        .copy-code-btn { background: none; border: none; cursor: pointer; font-size: 1.3rem; color: var(--primary-blue); transition: transform 0.2s, color 0.2s; }
+        .copy-code-btn:hover { transform: scale(1.1); }
+        .placeholder { padding: 40px 20px; text-align: center; color: var(--text-light); background-color: var(--white-card); border-radius: 12px; }
+
+        /* --- PAYMENT PAGE (INTEGRATED & MODIFIED) --- */
+        #payment-page { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--light-bg); z-index: 1100; justify-content: center; align-items: center; padding: 20px; box-sizing: border-box; }
+        #payment-page .container { background: var(--white-card); padding: 30px; border-radius: 12px; box-shadow: var(--card-shadow); width: 100%; max-width: 500px; text-align: center; }
+        
+        /* --- NEW SUBSCRIPTION STATUS DISPLAY --- */
+        .subscription-status {
+            display: none; /* Hidden by default */
+            background-color: #e6f7ff;
+            border: 1px solid #91d5ff;
+            color: #0056b3;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 25px;
+        }
+        .subscription-status .status-label {
+            font-weight: 600;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            display: block;
+            margin-bottom: 5px;
+        }
+        #endDateText {
+            font-size: 1.2rem;
+            font-weight: 700;
+        }
+
+        .key-container { background-color: #f8f9fa; border: 2px dashed #ced4da; padding: 20px; border-radius: 8px; margin-bottom: 30px; }
+        .key-label { font-size: 0.9rem; font-weight: 600; color: var(--text-light); margin-bottom: 10px; text-transform: uppercase; }
+        .payment-key-wrapper { display: flex; align-items: center; justify-content: center; }
+        #paymentKeyText { font-family: 'Courier New', Courier, monospace; font-size: 1.4rem; font-weight: 700; color: var(--text-dark); letter-spacing: 1px; word-break: break-all; }
+        #copyKeyBtn { background: none; border: none; cursor: pointer; font-size: 1.5rem; color: var(--primary-blue); margin-left: 15px; transition: transform 0.2s, color 0.2s; }
+        .plans-container { margin-top: 20px; }
+        .plan { display: flex; justify-content: space-between; align-items: center; padding: 15px; border-radius: 8px; background-color: #f8f9fa; margin-bottom: 15px; border-left: 5px solid var(--primary-blue); text-align: left; }
+        .plan-name { font-weight: 600; color: #333; }
+        .plan-price { font-weight: 700; font-size: 1.2rem; color: var(--primary-blue); }
+        #back-to-viewer-btn { display: inline-block; margin-top: 20px; color: #fff; background-color: var(--primary-blue); text-decoration: none; font-weight: 600; border: none; font-size: 1.1rem; cursor: pointer; padding: 12px 25px; border-radius: 8px; transition: background-color 0.3s; }
+        #back-to-viewer-btn:hover { background-color: var(--primary-blue-dark); }
+        #back-to-viewer-btn i { margin-right: 8px; }
+    </style>
+</head>
+<body>
+    <div id="auth-container">
+        <div class="auth-container-inner">
+            <div id="login-pane" class="pane"><form id="loginForm"><h1>Login</h1><div class="form-group"><label for="loginEmail">Email:</label><input type="email" id="loginEmail" required></div><div class="form-group"><label for="loginPassword">Password:</label><input type="password" id="loginPassword" required></div><button type="submit">Login</button><p id="loginStatus" class="status"></p><p class="toggle-link">Don't have an account? <a href="#" id="showRegister">Register here</a></p></form></div>
+            <div id="register-pane" class="pane"><form id="registerForm"><h1>Register</h1><div class="form-group"><label for="registerEmail">Email:</label><input type="email" id="registerEmail" required></div><div class="form-group"><label for="registerPassword">Password:</label><input type="password" id="registerPassword" required></div><div class="form-group"><label for="confirmPassword">Confirm Password:</label><input type="password" id="confirmPassword" required></div><button type="submit">Register</button><p id="registerStatus" class="status"></p><p class="toggle-link">Already have an account? <a href="#" id="showLogin">Login here</a></p></form></div>
+        </div>
+    </div>
+    <div id="loader-wrapper"><h1 class="loader-text">Steve Slip</h1></div>
+    <div id="main-content">
+        <header class="top-bar"><div class="payment-link-wrapper"><button id="payment-button" title="Payment Details"><i class="fas fa-dollar-sign"></i></button></div><nav class="tab-nav"><button class="tab-button active" data-category="Night">Night Slip</button><button class="tab-button" data-category="Live">Live Slip</button></nav><button id="logout-button" title="Logout"><i class="fas fa-sign-out-alt"></i></button></header>
+        <main class="tab-content-wrapper"><div id="content-area" class="slip-grid"></div><div id="placeholder-area" style="display: none;"><div class="placeholder">No slips available.</div></div></main>
+    </div>
+    <div id="payment-page">
+        <div class="container">
+            <!-- NEW: Subscription Status Display -->
+            <div class="subscription-status" id="subscriptionStatusDisplay">
+                <span class="status-label">Subscription Active Until</span>
+                <span id="endDateText"></span>
+            </div>
+            <div class="key-container"><p class="key-label">Your Unique Payment Key</p><div class="payment-key-wrapper"><span id="paymentKeyText">LOADING...</span><button id="copyKeyBtn" title="Copy Key"><i class="far fa-copy"></i></button></div></div>
+            <div class="plans-container"><div class="plan"><span class="plan-name">15 DAYS</span><span class="plan-price">$10</span></div><div class="plan"><span class="plan-name">30 DAYS</span><span class="plan-price">$20</span></div><div class="plan"><span class="plan-name">6 MONTHS</span><span class="plan-price">$30</span></div><div class="plan"><span class="plan-name">1 YEAR</span><span class="plan-price">$50</span></div></div>
+            <button id="back-to-viewer-btn"><i class="fas fa-arrow-left"></i> Back to Slips</button>
+        </div>
+    </div>
+
+    <script>
+        // === START OF JAVASCRIPT ===
+        Parse.initialize("g4vnZOUNCw8ATR6aSkbBKULy1VFwKQ89gSA1LUXc", "Jq04kDRKfIJ1LlqyFtjiDhALddDDLDAmIsOCS9Y4");
+        Parse.serverURL = 'https://parseapi.back4app.com/';
+        const Slip = Parse.Object.extend("Slip");
+
+        const authContainer = document.getElementById('auth-container'), loginPane = document.getElementById('login-pane'), registerPane = document.getElementById('register-pane'), showRegisterLink = document.getElementById('showRegister'), showLoginLink = document.getElementById('showLogin'), loginForm = document.getElementById('loginForm'), registerForm = document.getElementById('registerForm'), loginStatus = document.getElementById('loginStatus'), registerStatus = document.getElementById('registerStatus'), loader = document.getElementById('loader-wrapper'), mainContent = document.getElementById('main-content'), tabButtons = document.querySelectorAll('.tab-button'), contentArea = document.getElementById('content-area'), placeholderArea = document.getElementById('placeholder-area'), logoutButton = document.getElementById('logout-button'), paymentPage = document.getElementById('payment-page'), paymentButton = document.getElementById('payment-button'), backToViewerBtn = document.getElementById('back-to-viewer-btn'), paymentKeyText = document.getElementById('paymentKeyText'), copyKeyBtn = document.getElementById('copyKeyBtn'), subscriptionStatusDisplay = document.getElementById('subscriptionStatusDisplay'), endDateText = document.getElementById('endDateText');
+
+        const generatePaymentKey = () => Array(20).fill('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ').map(x => x[Math.floor(Math.random() * x.length)]).join('');
+
+        const isUserSubscribed = async () => {
+            const currentUser = Parse.User.current();
+            if (!currentUser) return false;
+            try {
+                const updatedUser = await currentUser.fetch();
+                const expiry = updatedUser.get('subscriptionExpiry');
+                return { subscribed: expiry && expiry > new Date(), expiryDate: expiry };
+            } catch (error) {
+                console.error("Error fetching user subscription status:", error);
+                return { subscribed: false, expiryDate: null };
+            }
+        };
+
+        async function handleRegistration(e) {
+            e.preventDefault();
+            const email = document.getElementById('registerEmail').value, password = document.getElementById('registerPassword').value, confirmPassword = document.getElementById('confirmPassword').value;
+            if (password !== confirmPassword) { registerStatus.textContent = 'Passwords do not match!'; registerStatus.className = 'status error'; return; }
+            const user = new Parse.User();
+            user.set("username", email); user.set("email", email); user.set("password", password); user.set("paymentKey", generatePaymentKey()); user.set("subscriptionExpiry", null);
+            try {
+                await user.signUp();
+                registerStatus.textContent = 'Registration successful! Please login.'; registerStatus.className = 'status success';
+                registerForm.reset();
+                setTimeout(() => { showLoginLink.click(); registerStatus.textContent = ''; }, 2000);
+            } catch (error) { registerStatus.textContent = error.message; registerStatus.className = 'status error'; }
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value, password = document.getElementById('loginPassword').value;
+            try {
+                await Parse.User.logIn(email, password);
+                loginStatus.textContent = 'Login successful! Loading...'; loginStatus.className = 'status success';
+                setTimeout(() => window.location.reload(), 1500);
+            } catch (error) { loginStatus.textContent = 'Invalid email or password!'; loginStatus.className = 'status error'; }
+        }
+
+        async function handleLogout() { await Parse.User.logOut(); window.location.reload(); }
+        
+        function setupAuthListeners() {
+            showRegisterLink.addEventListener('click', e => { e.preventDefault(); loginPane.classList.remove('active'); registerPane.classList.add('active'); });
+            showLoginLink.addEventListener('click', e => { e.preventDefault(); registerPane.classList.remove('active'); loginPane.classList.add('active'); });
+            registerForm.addEventListener('submit', handleRegistration);
+            loginForm.addEventListener('submit', handleLogin);
+        }
+
+        function createSlipCardHTML(slip, subscribed) {
+            const codeClass = subscribed ? '' : 'blurred';
+            const copyButtonHTML = subscribed ? `<button class="copy-code-btn" title="Copy Code"><i class="far fa-copy"></i></button>` : '';
+            return `<div class="slip-card" id="${slip.id}">
+                        <div class="slip-icon"><i class="fas fa-receipt"></i></div>
+                        <div class="slip-details">
+                            <div>
+                                <span class="slip-odd-label">ODD</span>
+                                <span class="slip-odd">${slip.get('odd')}</span>
+                            </div>
+                            <div class="slip-code-wrapper">
+                                <span class="slip-code ${codeClass}">${slip.get('code')}</span>
+                                ${copyButtonHTML}
+                            </div>
+                        </div>
+                    </div>`;
+        }
+        
+        async function loadSlips(category) {
+            const { subscribed } = await isUserSubscribed();
+            const query = new Parse.Query(Slip);
+            query.equalTo("category", category);
+            query.descending("createdAt");
+            const slips = await query.find();
+            if (slips.length === 0) {
+                placeholderArea.style.display = 'block'; contentArea.style.display = 'none';
+            } else {
+                placeholderArea.style.display = 'none'; contentArea.style.display = 'grid';
+                contentArea.innerHTML = slips.map(slip => createSlipCardHTML(slip, subscribed)).join('');
+            }
+        }
+        
+        async function setupRealtime() {
+            let client = new Parse.LiveQueryClient({
+                applicationId: "g4vnZOUNCw8ATR6aSkbBKULy1VFwKQ89gSA1LUXc",
+                serverURL: "wss://YOUR_LIVE_QUERY_URL.b4a.io", // <-- !!! PASTE YOUR LIVE QUERY URL HERE !!!
+                javascriptKey: "Jq04kDRKfIJ1LlqyFtjiDhALddDDLDAmIsOCS9Y4"
+            });
+            client.open();
+            const query = new Parse.Query(Slip);
+            let subscription = await client.subscribe(query);
+            subscription.on('create', async (slip) => {
+                const activeCategory = document.querySelector('.tab-button.active').dataset.category;
+                if (slip.get('category') === activeCategory) {
+                    const { subscribed } = await isUserSubscribed();
+                    const newCardHTML = createSlipCardHTML(slip, subscribed);
+                    contentArea.insertAdjacentHTML('afterbegin', newCardHTML);
+                    placeholderArea.style.display = 'none'; contentArea.style.display = 'grid';
+                }
+            });
+            subscription.on('delete', (slip) => { document.getElementById(slip.id)?.remove(); });
+        }
+        
+        function setupViewerListeners() {
+            tabButtons.forEach(button => button.addEventListener('click', async () => {
+                tabButtons.forEach(btn => btn.classList.remove('active'));
+                button.classList.add('active');
+                await loadSlips(button.dataset.category);
+            }));
+            logoutButton.addEventListener('click', handleLogout);
+            contentArea.addEventListener('click', e => {
+                if (e.target.closest('.slip-code.blurred')) { showPaymentPage(); return; }
+                const copyBtn = e.target.closest('.copy-code-btn');
+                if (copyBtn) {
+                    navigator.clipboard.writeText(copyBtn.previousElementSibling.textContent).then(() => {
+                        const originalIcon = copyBtn.innerHTML; copyBtn.innerHTML = '<i class="fas fa-check" style="color: green;"></i>'; copyBtn.title = 'Copied!';
+                        setTimeout(() => { copyBtn.innerHTML = originalIcon; copyBtn.title = 'Copy Code'; }, 2000);
+                    });
+                }
+            });
+        }
+
+        async function showPaymentPage() {
+            mainContent.style.display = 'none';
+            const currentUser = Parse.User.current();
+            paymentKeyText.textContent = currentUser ? currentUser.get('paymentKey') : 'KEY NOT FOUND';
+            const { subscribed, expiryDate } = await isUserSubscribed();
+            if(subscribed && expiryDate) {
+                endDateText.textContent = expiryDate.toLocaleString();
+                subscriptionStatusDisplay.style.display = 'block';
+            } else {
+                subscriptionStatusDisplay.style.display = 'none';
+            }
+            paymentPage.style.display = 'flex';
+        }
+
+        function hidePaymentPage() {
+            mainContent.style.display = 'flex';
+            paymentPage.style.display = 'none';
+            const activeCategory = document.querySelector('.tab-button.active').dataset.category;
+            loadSlips(activeCategory);
+        }
+        
+        function setupPaymentPageListeners() {
+            paymentButton.addEventListener('click', showPaymentPage);
+            backToViewerBtn.addEventListener('click', hidePaymentPage);
+            copyKeyBtn.addEventListener('click', () => {
+                navigator.clipboard.writeText(paymentKeyText.textContent).then(() => {
+                    const originalIcon = copyKeyBtn.innerHTML; copyKeyBtn.innerHTML = '<i class="fas fa-check" style="color: green;"></i>'; copyKeyBtn.title = 'Copied!';
+                    setTimeout(() => { copyKeyBtn.innerHTML = originalIcon; copyKeyBtn.title = 'Copy Key'; }, 2000);
+                });
+            });
+        }
+        
+        window.addEventListener('load', function() {
+            if (!Parse.User.current()) {
+                loader.style.display = 'none'; authContainer.style.display = 'block';
+                loginPane.classList.add('active'); document.body.classList.add('auth-active');
+                setupAuthListeners();
+            } else {
+                authContainer.style.display = 'none';
+                setTimeout(() => {
+                    loader.classList.add('hidden');
+                    setTimeout(async () => {
+                        loader.style.display = 'none'; mainContent.style.display = 'flex'; document.body.style.overflow = 'auto';
+                        await loadSlips('Night');
+                        setupViewerListeners();
+                        setupPaymentPageListeners();
+                        await setupRealtime();
+                    }, 700);
+                }, 1500);
+            }
+        });
+    </script>
+</body>
+</html>
